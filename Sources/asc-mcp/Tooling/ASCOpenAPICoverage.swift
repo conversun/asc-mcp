@@ -140,6 +140,7 @@ enum ASCOpenAPICoverageRules {
             "/v1/appPrice",
             "/v1/appPreview",
             "/v1/appScreenshot",
+            "/v1/appAssetLibr",
             "/v1/appStoreReview",
             "/v1/appStoreVersion",
             "/v1/appTags",
@@ -176,6 +177,8 @@ enum ASCOpenAPICoverageRules {
         "Webhook notification receiver resources": [],
         "In-app purchases, subscriptions, and offers": [
             "/v1/inAppPurchase",
+            "/v1/retentionMessage",
+            "/v1/retentionOffers",
             "/v1/subscription",
             "/v1/subscriptions",
             "/v1/winBackOffers",

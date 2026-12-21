@@ -7,12 +7,13 @@ Source baseline:
 - Apple API 4.0 release notes: https://developer.apple.com/documentation/appstoreconnectapi/app-store-connect-api-4-0-release-notes
 - Apple Webhook notifications: https://developer.apple.com/documentation/appstoreconnectapi/webhook-notifications
 
-Update 2026-05-07: automated OpenAPI coverage tooling is now available. See `ASC-OPENAPI-COVERAGE-GENERATED.md` for the generated Apple 4.4.1 path/operation matrix.
+Update 2026-05-07: automated OpenAPI coverage tooling is now available. See `ASC-OPENAPI-COVERAGE-GENERATED.md` for the current generated Apple path/operation matrix.
 Update 2026-05-08: accessibility declaration management is covered by `accessibility_*` tools.
 Update 2026-05-08: local webhook receiver helpers are available for signature verification, payload parsing, and event/delivery triage.
 Update 2026-07-20: Apple 4.4.1 versioned commerce metadata, plan-type-aware subscription availability, adjusted equalizations, and generic review submissions are covered.
 Update 2026-07-21: Build Upload parents, file reservations, resumable transfers, commit recovery, and processing reconciliation are covered by `build_uploads_*` tools.
 Update 2026-07-21: 11 TestFlight recruitment and usage-metric tools cover 12 additional Apple operations, including app-device context in tester projections.
+Update 2026-11-07: Apple 4.6 subscription retention messaging (messages, versions, localizations, retention offers, subscription retention relationships, Asset Library `retentionMessageVersion` image placements, and Review Submission `retentionMessageVersion` items) is covered.
 
 This matrix tracks current `asc-mcp` coverage against the official App Store Connect API documentation. It is intentionally product-oriented: it names what users can do today, what is missing, and which additions should come first.
 

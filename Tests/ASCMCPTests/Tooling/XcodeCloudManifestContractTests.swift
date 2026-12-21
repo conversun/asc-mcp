@@ -112,9 +112,9 @@ struct XcodeCloudManifestContractTests {
             }
         }
 
-        #expect(Set(manifest.tools.flatMap(\.operations).map(\.operationID)).count == 476)
-        #expect(manifest.index.waivers.count == 424)
-        #expect(476 + 424 + 363 == manifest.index.specPin.operationCount)
+        #expect(Set(manifest.tools.flatMap(\.operations).map(\.operationID)).count == 528)
+        #expect(manifest.index.waivers.count == 445)
+        #expect(528 + 445 + 369 == manifest.index.specPin.operationCount)
     }
 
     @Test("19 linkage-only waivers name their typed functional supersets")
@@ -226,7 +226,7 @@ struct XcodeCloudManifestContractTests {
             productApp.operations.flatMap { $0.optionalParameterClassifications ?? [] }
                 .map(\.appleName)
         )
-        #expect(productAppOmissions.count == 19)
+        #expect(productAppOmissions.count == 20)
         #expect(productAppOmissions.contains("include"))
         #expect(productAppOmissions.contains("limit[androidToIosAppMappingDetails]"))
         #expect(productAppOmissions.allSatisfy { !$0.hasPrefix("fields[") })
@@ -315,12 +315,12 @@ struct XcodeCloudManifestContractTests {
         }
 
         let pin = try #require(manifest.index.optionalInputCoveragePin)
-        #expect(pin.total == 2_905)
-        #expect(pin.bound == 1_122)
+        #expect(pin.total == 4_572)
+        #expect(pin.bound == 1_373)
         #expect(pin.internalControl == 40)
-        #expect(pin.intentionallyOmitted == 1_743)
+        #expect(pin.intentionallyOmitted == 3_159)
         #expect(pin.unclassified == 0)
-        #expect(pin.identitySHA256 == "c975f4e4eebb62ec87864a73fbf72bb8841f644108e54e6ffb25168bcf2a2766")
+        #expect(pin.identitySHA256 == "9f4372702e5fe09246d20e26414f938753b48d74073639cee4e7df3faa8f0d56")
     }
 
     @Test("selected projections distinguish relationship self from related URLs")

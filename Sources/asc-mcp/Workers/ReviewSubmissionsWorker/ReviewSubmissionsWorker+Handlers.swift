@@ -14,6 +14,9 @@ extension ReviewSubmissionsWorker {
         "platform,submittedDate,state,app,items,appStoreVersionForReview,submittedByActor,lastUpdatedByActor"
     private static let appFields = "name,bundleId,sku,primaryLocale"
     private static let actorFields = "actorType,userFirstName,userLastName,userEmail,apiKeyId"
+    private static let assetInspectionFields = [
+        "category", "createdDate", "lastModifiedDate", "fileName", "fileSize", "referenceName", "specId", "state", "stateDetails"
+    ]
     private static let appStoreVersionFields =
         "platform,versionString,appStoreState,appVersionState,reviewType,releaseType,createdDate"
     private static let itemIdentityFields = [
@@ -23,6 +26,8 @@ extension ReviewSubmissionsWorker {
         "appStoreVersionExperiment",
         "appStoreVersionExperimentV2",
         "appEvent",
+        "appAssetLibraryImage",
+        "appAssetLibraryVideo",
         "backgroundAssetVersion",
         "gameCenterAchievementVersion",
         "gameCenterActivityVersion",
@@ -31,9 +36,12 @@ extension ReviewSubmissionsWorker {
         "gameCenterLeaderboardVersion",
         "inAppPurchaseVersion",
         "subscriptionVersion",
-        "subscriptionGroupVersion"
+        "subscriptionGroupVersion",
+        "retentionMessageVersion"
     ].joined(separator: ",")
     private static let supportedItemIncludes = [
+        "appAssetLibraryImage",
+        "appAssetLibraryVideo",
         "appStoreVersion",
         "appCustomProductPageVersion",
         "appStoreVersionExperimentV2",
@@ -41,7 +49,8 @@ extension ReviewSubmissionsWorker {
         "backgroundAssetVersion",
         "inAppPurchaseVersion",
         "subscriptionVersion",
-        "subscriptionGroupVersion"
+        "subscriptionGroupVersion",
+        "retentionMessageVersion"
     ]
     private static let submissionIncludedTypes: Set<String> = [
         "actors",
@@ -50,6 +59,8 @@ extension ReviewSubmissionsWorker {
         "reviewSubmissionItems"
     ]
     private static let itemResourceTypes: [String: String] = [
+        "appAssetLibraryImage": "appAssetLibraryImages",
+        "appAssetLibraryVideo": "appAssetLibraryVideos",
         "appStoreVersion": "appStoreVersions",
         "appCustomProductPageVersion": "appCustomProductPageVersions",
         "appStoreVersionExperiment": "appStoreVersionExperiments",
@@ -63,7 +74,8 @@ extension ReviewSubmissionsWorker {
         "gameCenterLeaderboardVersion": "gameCenterLeaderboardVersions",
         "inAppPurchaseVersion": "inAppPurchaseVersions",
         "subscriptionVersion": "subscriptionVersions",
-        "subscriptionGroupVersion": "subscriptionGroupVersions"
+        "subscriptionGroupVersion": "subscriptionGroupVersions",
+        "retentionMessageVersion": "retentionMessageVersions"
     ]
 
     private static let itemRelationFields: [(String, ASCReviewSubmissionItemRelation)] = [
@@ -74,7 +86,8 @@ extension ReviewSubmissionsWorker {
         ("background_asset_version_id", .backgroundAssetVersion),
         ("in_app_purchase_version_id", .inAppPurchaseVersion),
         ("subscription_version_id", .subscriptionVersion),
-        ("subscription_group_version_id", .subscriptionGroupVersion)
+        ("subscription_group_version_id", .subscriptionGroupVersion),
+        ("retention_message_version_id", .retentionMessageVersion)
     ]
 
     /// Lists review submissions for one app using Apple's required ownership filter.
@@ -302,7 +315,8 @@ extension ReviewSubmissionsWorker {
             try validateDocumentSelf(
                 response.links.`self`,
                 expectedPath: "/v1/reviewSubmissions/\(try ASCPathSegment.encode(response.data.id))",
-                context: "review submission create"
+                context: "review submission create",
+                alternatePaths: ["/v1/reviewSubmissions"]
             )
             try validateIncludedResources(
                 response.included,
@@ -409,6 +423,27 @@ extension ReviewSubmissionsWorker {
             return MCPResult.error("Required parameter 'submission_id' is missing")
         }
 
+        if arguments["app_asset_library_image_id"] != nil || arguments["app_asset_library_video_id"] != nil
+            || arguments["preview_id"] != nil {
+            do {
+                let assetFields = ["app_asset_library_image_id", "app_asset_library_video_id"]
+                let selectedFields = assetFields.filter { arguments[$0] != nil }
+                guard selectedFields.count == 1, let assetField = selectedFields.first,
+                      Set(arguments.keys) == Set(["submission_id", assetField, "preview_id"]) else {
+                    throw ReviewSubmissionArgumentError("Asset review items require exactly submission_id, one app_asset_library_image_id or app_asset_library_video_id, and preview_id from assets_prepare_change; legacy resource IDs cannot be combined with this form")
+                }
+                _ = try requiredCanonicalIdentifier("submission_id", from: arguments)
+                _ = try requiredCanonicalIdentifier(assetField, from: arguments)
+                _ = try requiredCanonicalIdentifier("preview_id", from: arguments)
+                guard let assetsWorker else {
+                    return MCPResult.error("Asset Library review changes require the shared assets worker. Enable --workers assets,review_submissions and prepare the change with assets_prepare_change before retrying")
+                }
+                return try await assetsWorker.addReviewItemFromPreview(arguments)
+            } catch {
+                return MCPResult.error(error, prefix: "Failed to add Asset Library review submission item")
+            }
+        }
+
         let submissionID: String
         let selected: (relation: ASCReviewSubmissionItemRelation, resourceID: String)
         do {
@@ -470,7 +505,8 @@ extension ReviewSubmissionsWorker {
             try validateDocumentSelf(
                 response.links.`self`,
                 expectedPath: "/v1/reviewSubmissionItems/\(try ASCPathSegment.encode(response.data.id))",
-                context: "review submission item create"
+                context: "review submission item create",
+                alternatePaths: ["/v1/reviewSubmissionItems"]
             )
             try validateIncludedResources(
                 response.included,
@@ -817,19 +853,24 @@ extension ReviewSubmissionsWorker {
     }
 
     private func submissionQuery(includes: [String], itemLimit: Int) -> [String: String] {
-        [
+        var query = [
             "fields[reviewSubmissions]": Self.submissionFields,
             "fields[apps]": Self.appFields,
             "fields[reviewSubmissionItems]": Self.itemIdentityFields,
             "fields[appStoreVersions]": Self.appStoreVersionFields,
             "fields[actors]": Self.actorFields,
-            "include": includes.joined(separator: ","),
-            "limit[items]": String(itemLimit)
+            "include": includes.joined(separator: ",")
         ]
+        if includes.contains("items") {
+            query["limit[items]"] = String(itemLimit)
+        }
+        return query
     }
 
     private func itemListQuery() -> [String: String] {
         [
+            "fields[appAssetLibraryImages]": Self.assetInspectionFields.joined(separator: ","),
+            "fields[appAssetLibraryVideos]": Self.assetInspectionFields.joined(separator: ","),
             "fields[reviewSubmissionItems]": Self.itemIdentityFields,
             "fields[appStoreVersions]": Self.appStoreVersionFields,
             "fields[appCustomProductPageVersions]": "version,state,deepLink",
@@ -839,6 +880,7 @@ extension ReviewSubmissionsWorker {
             "fields[inAppPurchaseVersions]": "version,state",
             "fields[subscriptionVersions]": "version,state",
             "fields[subscriptionGroupVersions]": "version,state",
+            "fields[retentionMessageVersions]": "state",
             "include": Self.supportedItemIncludes.joined(separator: ",")
         ]
     }
@@ -1105,16 +1147,33 @@ extension ReviewSubmissionsWorker {
     private func validateDocumentSelf(
         _ value: String,
         expectedPath: String,
-        context: String
+        context: String,
+        alternatePaths: [String] = []
     ) throws {
-        do {
-            _ = try httpClient.validatedScopedLink(
-                value,
-                scope: PaginationScope(path: expectedPath)
-            )
-        } catch {
-            throw ASCError.parsing("Apple returned an out-of-scope required links.self in \(context)")
+        var lastError: Error?
+        for candidate in [expectedPath] + alternatePaths {
+            do {
+                _ = try httpClient.validatedScopedLink(
+                    value,
+                    scope: PaginationScope(path: candidate)
+                )
+                return
+            } catch {
+                lastError = error
+            }
         }
+        let detail = lastError.map { Redactor.redact(validationFailureDetail($0)) } ?? "no candidate path matched"
+        let accepted = ([expectedPath] + alternatePaths).joined(separator: " | ")
+        throw ASCError.parsing(
+            "Apple returned an out-of-scope required links.self in \(context): \(detail). Accepted: \(accepted)"
+        )
+    }
+
+    private func validationFailureDetail(_ error: Error) -> String {
+        if let ascError = error as? ASCError, case .parsing(let message) = ascError {
+            return message
+        }
+        return error.localizedDescription
     }
 
     private func validateSubmissions(
@@ -1199,12 +1258,12 @@ extension ReviewSubmissionsWorker {
             expectedType: "appStoreVersions",
             context: "\(context) appStoreVersionForReview relationship"
         )
-        try validateOptionalRelationship(
+        try validateOpaqueRelationship(
             relationships?.submittedByActor?.data,
             expectedType: "actors",
             context: "\(context) submittedByActor relationship"
         )
-        try validateOptionalRelationship(
+        try validateOpaqueRelationship(
             relationships?.lastUpdatedByActor?.data,
             expectedType: "actors",
             context: "\(context) lastUpdatedByActor relationship"
@@ -1236,6 +1295,37 @@ extension ReviewSubmissionsWorker {
             expectedType: expectedType,
             context: context
         )
+    }
+
+    private func validateOpaqueRelationship(
+        _ identifier: ASCResourceIdentifier?,
+        expectedType: String,
+        context: String
+    ) throws {
+        guard let identifier else { return }
+        try validateOpaqueIdentity(
+            type: identifier.type,
+            id: identifier.id,
+            expectedType: expectedType,
+            context: context
+        )
+    }
+
+    private func validateOpaqueIdentity(
+        type: String,
+        id: String,
+        expectedType: String,
+        context: String
+    ) throws {
+        guard type == expectedType else {
+            throw ASCError.parsing("\(context) returned unexpected resource type '\(type)'")
+        }
+        let trimmedID = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedID.isEmpty,
+              trimmedID == id,
+              !id.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else {
+            throw ASCError.parsing("\(context) returned an invalid resource ID")
+        }
     }
 
     private func validateItems(
@@ -1295,16 +1385,29 @@ extension ReviewSubmissionsWorker {
                     "Apple returned unexpected included resource type '\(resource.type)' in \(context)"
                 )
             }
-            try ASCNonIdempotentWriteRecovery.validateResourceIdentity(
-                type: resource.type,
-                id: resource.id,
-                expectedType: resource.type,
-                context: "\(context) included resources"
-            )
+            if resource.type == "actors" {
+                try validateOpaqueIdentity(
+                    type: resource.type,
+                    id: resource.id,
+                    expectedType: "actors",
+                    context: "\(context) included actors"
+                )
+            } else {
+                try ASCNonIdempotentWriteRecovery.validateResourceIdentity(
+                    type: resource.type,
+                    id: resource.id,
+                    expectedType: resource.type,
+                    context: "\(context) included resources"
+                )
+            }
             guard identities.insert("\(resource.type):\(resource.id)").inserted else {
                 throw ASCError.parsing(
                     "Apple returned duplicate included resource '\(resource.type):\(resource.id)' in \(context)"
                 )
+            }
+            if resource.type == "reviewSubmissionItems" {
+                let item = try JSONDecoder().decode(ASCReviewSubmissionItem.self, from: JSONEncoder().encode(resource))
+                try validateItem(item, expectedID: resource.id, context: "\(context) included review item")
             }
         }
     }
@@ -1344,7 +1447,9 @@ extension ReviewSubmissionsWorker {
             do {
                 nextRequest = try httpClient.validatedScopedLink(nextURL, scope: paginationScope)
             } catch {
-                throw ASCError.parsing("Apple returned an out-of-scope links.next in \(context)")
+                throw ASCError.parsing(
+                    "Apple returned an out-of-scope links.next in \(context): \(Redactor.redact(validationFailureDetail(error)))"
+                )
             }
         } else {
             nextRequest = nil
@@ -1454,6 +1559,8 @@ extension ReviewSubmissionsWorker {
     ) -> [(name: String, identifier: ASCResourceIdentifier, scoped: Bool)] {
         guard let relationships else { return [] }
         let candidates: [(String, ASCRelationship?, Bool)] = [
+            ("appAssetLibraryImage", relationships.appAssetLibraryImage, false),
+            ("appAssetLibraryVideo", relationships.appAssetLibraryVideo, false),
             ("appStoreVersion", relationships.appStoreVersion, false),
             ("appCustomProductPageVersion", relationships.appCustomProductPageVersion, false),
             ("appStoreVersionExperiment", relationships.appStoreVersionExperiment, false),
@@ -1467,7 +1574,8 @@ extension ReviewSubmissionsWorker {
             ("gameCenterLeaderboardVersion", relationships.gameCenterLeaderboardVersion, true),
             ("inAppPurchaseVersion", relationships.inAppPurchaseVersion, false),
             ("subscriptionVersion", relationships.subscriptionVersion, false),
-            ("subscriptionGroupVersion", relationships.subscriptionGroupVersion, false)
+            ("subscriptionGroupVersion", relationships.subscriptionGroupVersion, false),
+            ("retentionMessageVersion", relationships.retentionMessageVersion, false)
         ]
         return candidates.compactMap { name, relationship, scoped in
             relationship?.data.map { (name, $0, scoped) }
@@ -1479,6 +1587,12 @@ extension ReviewSubmissionsWorker {
             "id": resource.id,
             "type": resource.type
         ]
+        if resource.type == "appAssetLibraryImages" || resource.type == "appAssetLibraryVideos" {
+            if let attributes = resource.attributes?.objectValue {
+                result["attributes"] = Redactor.redact(attributes.filter { Self.assetInspectionFields.contains($0.key) }.mapValues(\.asAny))
+            }
+            return result
+        }
         if let attributes = resource.attributes {
             result["attributes"] = attributes.asAny
         }

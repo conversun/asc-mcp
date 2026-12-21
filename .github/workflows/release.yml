@@ -94,10 +94,17 @@ jobs:
           rm -rf "$relocated" && mkdir -p "$relocated"
           tar -xzf "$ARM" -C "$relocated"
           test "$("$relocated/asc-mcp" --version)" = "asc-mcp $VERSION"
+          expected_tool_count="$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+          directory = Path('Sources/asc-mcp/Resources/OperationManifest/tools')
+          print(sum(len(json.loads(path.read_text())['tools']) for path in directory.glob('*.json')))
+          PY
+          )"
           python3 Scripts/ci/mcp_stdio_smoke.py \
             --binary "$relocated/asc-mcp" \
             --expected-version "$VERSION" \
-            --expected-tool-count 505 \
+            --expected-tool-count "$expected_tool_count" \
             --expected-prefix xcode_cloud_ \
             --expected-prefix-count 42 \
             --error-tool xcode_cloud_workflows_create \

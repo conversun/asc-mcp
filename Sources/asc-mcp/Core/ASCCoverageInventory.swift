@@ -38,8 +38,8 @@ struct ASCCoverageArea: Sendable {
 }
 
 enum ASCCoverageInventory {
-    static let snapshotDate = "2026-07-21"
-    static let appleAPIVersionBaseline = "4.4.1"
+    static let snapshotDate = "2026-10-15"
+    static let appleAPIVersionBaseline = "4.6.1"
 
     static let areas: [ASCCoverageArea] = [
         ASCCoverageArea(
@@ -68,12 +68,13 @@ enum ASCCoverageInventory {
             priority: .p0,
             workerKeys: [
                 "apps", "accessibility", "versions", "app_info", "pricing", "app_events",
-                "screenshots", "custom_pages", "ppo", "promoted", "review_attachments",
+                "assets", "screenshots", "custom_pages", "ppo", "promoted", "review_attachments",
                 "review_submissions", "reviews", "export_compliance"
             ],
             coveredCapabilities: [
                 "apps, app info, version lifecycle, review responses",
-                "age rating questionnaire updates and reads",
+                "age rating questionnaire updates and reads, including Korea ALL and TWELVE_PLUS",
+                "Asset Library reads, previews, uploads, placements and recovery",
                 "territory-specific calculated age ratings",
                 "confirmed phased release controls",
                 "accessibility declarations",
@@ -180,12 +181,14 @@ enum ASCCoverageInventory {
                 "introductory offers",
                 "promotional offers",
                 "pricing summaries and compatibility inventory helper",
-                "review screenshot and image uploads"
+                "review screenshot and image uploads",
+                "subscription organization market settings and multi-seat PATCH controls",
+                "subscription retention messaging (messages, versions, localizations, retention offers, and subscription retention relationships)"
             ],
             missingCapabilities: [
                 "authoritative fully paginated subscription inventory"
             ],
-            notes: "Apple 4.4.1 versioned metadata, generic review submission handoff, plan-type-aware subscription availability, and adjusted equalizations are covered. Legacy product-scoped tools remain explicit compatibility paths; an authoritative fully paginated subscription inventory is still pending."
+            notes: "Apple 4.4.1 versioned metadata, Apple 4.6 subscription retention messaging, generic review submission handoff, plan-type-aware subscription availability, and adjusted equalizations are covered. Legacy product-scoped tools remain explicit compatibility paths; an authoritative fully paginated subscription inventory is still pending."
         ),
         ASCCoverageArea(
             name: "Provisioning and identifiers",

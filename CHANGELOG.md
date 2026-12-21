@@ -7,7 +7,89 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [4.2.0] - 2026-08-06
+## [4.3.1] - 2026-12-21
+
+This release is `conversun/asc-mcp`, a fork of `zelentsov-dev/asc-mcp`. It merges upstream `main` at `63b2183` (v4.3.0 plus the Apple 4.6.1 contract baseline and the `app_events` `filter[id]` fix) and keeps the fork additions from 4.2.0-conversun.
+
+### Changed
+
+- Merge upstream v4.1.4 through v4.3.0 and later `main`: screenshot, app preview, and review submission collection `links.self` acceptance; reordered continuation query parameters; opaque review submission actors; `limit[items]` only with `items`; subscription plan availability and equalization fixes; App Asset Library worker; subscription retention messaging; Apple OpenAPI 4.6.1 baseline. See the upstream entries below.
+- Keep Individual API Key support and the offline `app_privacy_` worker. `auth_validate_token` still reports `configured_individual_key` for Individual API Keys.
+
+### Compatibility
+
+- The public catalog is upstream's 537 tools plus the 3 fork `app_privacy_` tools (540), with 37 `--workers` filter keys. No upstream or fork tool name was removed.
+
+## [4.3.0] - 2026-11-07
+
+### Added
+
+- Add 23 subscription retention messaging tools in `SubscriptionsWorker` (`subscriptions_*`) covering App Store Connect API 4.6 retention messages (`list`, `get`, `create`, `delete`), versions (`list`, `get`, `create`), localizations (`list`, `get`, `create`, `update`, `delete`) with Apple header/body/emoji/price-mention preflight validation, retention offers (`list`, `get`, `create`, `update`, `delete`, `list_retention_offer_prices`), and subscription retention relationships (`list_retention_message_subscriptions`, `get_retention_message_for_subscription`, `set_retention_message`, `add_retention_message_offers`, `remove_retention_message_offers`).
+- Extend `AssetsWorker` (`assets_*`) to support `retentionMessageVersion` (`feature = "RETENTION_MESSAGING"`) image placements via Apple's to-one `/v1/retentionMessageVersions/{id}/placement` endpoint, with multi-page app-scoped ownership verification and explicit rejection of video placements and multi-placement reordering.
+- Extend `ReviewSubmissionsWorker` (`review_submissions_*`) to support `retention_message_version_id` (`retentionMessageVersion` / `retentionMessageVersions`) in review submission item assembly and reads.
+- Pin the official Apple 4.6 OpenAPI specification (`1,027` paths, `1,337` operations) and update the operation manifest (`537` public tools, `528` mapped operations, `440` waived, `369` scope-rule out of scope, `4,562` classified optional inputs with `0` unclassified).
+
+### Fixed
+
+- Preserve `include=territory,subscriptionPricePoint` and related `fields[...]` projections across initial and continuation requests in `subscriptions_list_retention_offer_prices`, and bind all 6 retention list handlers to `HTTPClient.getPage` with `PaginationScope` validation.
+- Allow Plane 2 CJK Unified Ideographs Extension B+ characters (such as `𠮷` `U+20BB7`) in metadata and retention copy validation while rejecting single and compound emoji sequences (`U+FE0F`, `U+20E3`).
+- Route `JWTService` debug token diagnostics to `stderr` so debug builds preserve a clean JSON-RPC `stdout` stream.
+
+### Compatibility
+
+- Preserve all 514 existing tool names and 36 `--workers` filter keys; the complete catalog now has 537 tools.
+
+## [4.2.0] - 2026-10-19
+
+### Added
+
+- Add an independent 11-tool Asset Library worker (`assets_*`): scoped discovery, dynamic requirements, image/video upload, placements, ordering, replacement, archive/delete, preview, and recovery.
+- Require a ten-minute, account-bound, one-use preview (`assets_prepare_change` → `assets_apply_change`) for new asset mutations. Snapshot files before transfer, preserve SHA-256 identity, retain uncertain operations in a private journal, and reconcile without automatic write replay.
+- Support `appAssetLibraryImage` and `appAssetLibraryVideo` review submission items through the same preview coordinator while retaining legacy item calls.
+- Add Korea `ALL` and `TWELVE_PLUS` age rating overrides in `app_versions_update_age_rating`, nullable `market_settings` and `multi_seat_status` organization subscription PATCH controls in `subscriptions_update`, and read-only `metrics_performance_overview`.
+- Pin the official Apple 4.5.1 OpenAPI snapshot and separate reproducible contract checks from latest-Apple drift reporting, accounting for release-note deprecations beyond OpenAPI flags.
+
+### Fixed
+
+- Decode nested `previewFrameImage.state.state` on App Asset Library videos and use the nested poster state consistently across processing, placement, review-item preflight, and reconciliation.
+- Default omitted `plan_types` on `subscriptions_list_price_point_adjusted_equalizations` to `MONTHLY` so legacy calls succeed against Apple's live `adjustedEqualizations` endpoint while preserving continuation scope.
+- Allow nested `availableTerritories` relationship linkage counts on `subscriptions_list_plan_availabilities` and `subscriptions_get_plan_availability` to exceed the nested `meta.paging.limit` when Apple returns the complete territory linkage list alongside a capped inclusion limit.
+
+### Compatibility
+
+- Preserve all 502 existing tool names and 35 worker filter keys; the complete catalog now has 514 tools and 36 `--workers` filter keys (`assets`). Legacy screenshots retain their original IDs and result contract.
+
+## [4.1.6] - 2026-08-22
+
+### Fixed
+
+- Send `limit[items]` on review submission reads only when `items` is part of `include`. Apple ignores the nested item limit for other includes and omits it from `links.next`, so `review_submissions_list` with an explicit `include` that excluded `items` rejected Apple's own next page with `does not preserve required query parameter 'limit[items]'` whenever the collection exceeded the page limit. `item_limit` is now applied only together with `items`, and continuation links are validated against the parameters that were actually sent.
+
+### Compatibility
+
+- The public catalog remains at 502 tools with no renamed inputs or removed response fields. `item_limit` passed with an `include` that lacks `items` is no longer forwarded to Apple; continuation calls repeat the same arguments as before.
+
+## [4.1.5] - 2026-08-22
+
+### Fixed
+
+- Accept Apple's opaque actor identities on review submissions. `submittedByActor` and `lastUpdatedByActor` carry identifiers such as `USER:<uuid>`, `API_KEY:<key id>`, or `APPLE` that are not canonical URL path segments, so `review_submissions_list`, `review_submissions_get`, and every create, submit, or cancel response that echoed an actor failed local validation with `non-canonical resource ID`. Actor identities are now validated as opaque values (exact type, non-empty, no surrounding whitespace or control characters) in both relationships and included resources; app, version, and item identities keep the canonical check.
+- Accept Apple continuation links that reorder set-valued query parameters. Apple re-serializes `include`, `fields[...]`, and `filter[...]` values in a different order inside `links.next`, so every strict continuation scope rejected Apple's own next page with `does not preserve required query parameter`: `review_submissions_list` and `review_submissions_list_items` failed on the first page whenever the collection exceeded the page limit, and `app_versions_list` rejected its own `next_url`. Set-valued parameters now match when they carry the same tokens in any order; scalar controls, `sort`, `limit`, and the cursor stay byte-exact, and subsets, supersets, duplicates, or empty tokens are still rejected.
+- Accept a collection `links.self` on review submission and review submission item creation, app preview set creation, and app preview upload reservations, matching the screenshot fix from 4.1.4. Apple answers these `POST` requests with the collection URL, so the writes were committed on Apple's side while the tools reported `committed_unverified`. Foreign-origin and out-of-scope self links are still rejected.
+- Report the underlying reason when a review submission continuation link or required `links.self` is rejected, including the accepted paths, so a future contract change is diagnosable from a single call.
+
+### Compatibility
+
+- The public catalog remains at 502 tools with no renamed inputs or removed response fields. Continuation calls that repeat the originating query keep working; the only newly accepted difference is the order of tokens inside set-valued parameters.
+
+## [4.1.4] - 2026-08-22
+
+### Fixed
+
+- Accept a collection `links.self` on screenshot-set creation and screenshot upload reservations. Apple answers `POST /v1/appScreenshotSets` and `POST /v1/appScreenshots` with the collection URL rather than the created resource URL, so requiring the resource path rejected every real create: the set or reservation was committed on Apple's side while the tool reported `committed_unverified`, leaving orphaned sets and screenshots stuck in `AWAITING_UPLOAD` with no bytes. Foreign-origin and out-of-scope self links are still rejected.
+- Report the observed `links.self` value and the accepted paths in the failure message so a future contract change is diagnosable from a single call instead of requiring a live capture.
+
+## [4.2.0-conversun] - 2026-08-06
 
 This release is `conversun/asc-mcp`, a fork of `zelentsov-dev/asc-mcp` v4.1.3. It carries every upstream v4.1.3 tool and contract unchanged, plus the additions below.
 
@@ -21,7 +103,6 @@ This release is `conversun/asc-mcp`, a fork of `zelentsov-dev/asc-mcp` v4.1.3. I
 
 - The public catalog grows from 502 to 505 tools and from 35 to 36 `--workers` filter keys. No existing tool name, input, or response field changed. `openapi-contract-check --strict` continues to report 0 structural errors and 0 implementation drift; the three new tools are declared `kind: local` because they issue no Apple request.
 - `issuer_id` remains required for Team Keys. Omitting it now selects Individual API Key signing rather than failing to load the company.
-
 ## [4.1.3] - 2026-07-21
 
 ### Fixed

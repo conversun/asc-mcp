@@ -1513,7 +1513,7 @@ struct BetaAppWorkerContractTests {
             $0.location == "query" && $0.appleName == "include"
         })
         #expect(localizationInclude.disposition == .intentionallyOmitted)
-        #expect(localizationInclude.reviewAtSpec == "4.4.1")
+        #expect(localizationInclude.reviewAtSpec == "4.6.1")
 
         for mapping in [getSubmission, listSubmissions] {
             #expect(mapping.kind == .compound)
@@ -1553,8 +1553,8 @@ struct BetaAppWorkerContractTests {
             "inspection.tool",
             "inspection.arguments.build_id"
         ]))
-        #expect(manifest.index.specPin.version == "4.4.1")
-        #expect(manifest.index.specPin.sha256 == "ed0202ef37155b9334772482d2ea0be688c3046b284c895bcbea5455fbe54fd8")
+        #expect(manifest.index.specPin.version == "4.6.1")
+        #expect(manifest.index.specPin.sha256 == "ba2ab338aa3ecb68948aefa5514d56d22df933422b9d8b5b25f17569e0d3e259")
     }
 }
 

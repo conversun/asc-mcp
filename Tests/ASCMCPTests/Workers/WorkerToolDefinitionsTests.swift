@@ -508,14 +508,14 @@ struct WorkerToolDefinitionsTests {
         #expect(names.contains("analytics_check_snapshot_status"))
     }
 
-    // MARK: - SubscriptionsWorker (99 tools)
+    // MARK: - SubscriptionsWorker (122 tools)
 
-    @Test("SubscriptionsWorker returns 99 tools with correct names")
+    @Test("SubscriptionsWorker returns 122 tools with correct names")
     func subscriptionsWorkerTools() async throws {
         let client = try await TestFactory.makeHTTPClient()
         let worker = SubscriptionsWorker(httpClient: client, uploadService: UploadService())
         let tools = await worker.getTools()
-        #expect(tools.count == 99)
+        #expect(tools.count == 122)
         let names = Set(tools.map(\.name))
         #expect(names.contains("subscriptions_list"))
         #expect(names.contains("subscriptions_get"))
@@ -616,6 +616,29 @@ struct WorkerToolDefinitionsTests {
         #expect(names.contains("subscriptions_update_winback_offer"))
         #expect(names.contains("subscriptions_delete_winback_offer"))
         #expect(names.contains("subscriptions_list_winback_offer_prices"))
+        #expect(names.contains("subscriptions_list_retention_messages"))
+        #expect(names.contains("subscriptions_get_retention_message"))
+        #expect(names.contains("subscriptions_create_retention_message"))
+        #expect(names.contains("subscriptions_delete_retention_message"))
+        #expect(names.contains("subscriptions_list_retention_message_versions"))
+        #expect(names.contains("subscriptions_get_retention_message_version"))
+        #expect(names.contains("subscriptions_create_retention_message_version"))
+        #expect(names.contains("subscriptions_list_retention_message_subscriptions"))
+        #expect(names.contains("subscriptions_list_retention_message_localizations"))
+        #expect(names.contains("subscriptions_get_retention_message_localization"))
+        #expect(names.contains("subscriptions_create_retention_message_localization"))
+        #expect(names.contains("subscriptions_update_retention_message_localization"))
+        #expect(names.contains("subscriptions_delete_retention_message_localization"))
+        #expect(names.contains("subscriptions_list_retention_offers"))
+        #expect(names.contains("subscriptions_get_retention_offer"))
+        #expect(names.contains("subscriptions_create_retention_offer"))
+        #expect(names.contains("subscriptions_update_retention_offer"))
+        #expect(names.contains("subscriptions_delete_retention_offer"))
+        #expect(names.contains("subscriptions_list_retention_offer_prices"))
+        #expect(names.contains("subscriptions_get_retention_message_for_subscription"))
+        #expect(names.contains("subscriptions_set_retention_message"))
+        #expect(names.contains("subscriptions_add_retention_message_offers"))
+        #expect(names.contains("subscriptions_remove_retention_message_offers"))
     }
 
     // MARK: - OfferCodesWorker (10 tools)
@@ -865,16 +888,17 @@ struct WorkerToolDefinitionsTests {
         #expect(names.contains("promoted_get_image_for_purchase"))
     }
 
-    // MARK: - MetricsWorker (9 tools)
+    // MARK: - MetricsWorker (10 tools)
 
-    @Test("MetricsWorker returns 9 tools with correct names")
+    @Test("MetricsWorker returns 10 tools with correct names")
     func metricsWorkerTools() async throws {
         let client = try await TestFactory.makeHTTPClient()
         let worker = MetricsWorker(httpClient: client)
         let tools = await worker.getTools()
-        #expect(tools.count == 9)
+        #expect(tools.count == 10)
         let names = Set(tools.map(\.name))
         #expect(names.contains("metrics_app_perf"))
+        #expect(names.contains("metrics_performance_overview"))
         #expect(names.contains("metrics_build_perf"))
         #expect(names.contains("metrics_build_diagnostics"))
         #expect(names.contains("metrics_get_diagnostic_logs"))
@@ -933,8 +957,10 @@ struct WorkerToolDefinitionsTests {
     @Test("All tool names across all workers are unique")
     func allToolNamesUnique() async throws {
         let client = try await TestFactory.makeHTTPClient()
+        let assetsWorker = AssetsWorker(httpClient: client, companiesManager: try TestFactory.makeCompaniesManager(), uploadService: UploadService())
 
         var allNames: [String] = []
+        allNames += (await assetsWorker.getTools()).map(\.name)
         allNames += (await AppsWorker(client: client).getTools()).map(\.name)
         allNames += (await AccessibilityWorker(httpClient: client).getTools()).map(\.name)
         allNames += (await WebhooksWorker(httpClient: client).getTools()).map(\.name)
@@ -982,8 +1008,10 @@ struct WorkerToolDefinitionsTests {
     @Test("Every tool has a non-empty description")
     func allToolsHaveDescriptions() async throws {
         let client = try await TestFactory.makeHTTPClient()
+        let assetsWorker = AssetsWorker(httpClient: client, companiesManager: try TestFactory.makeCompaniesManager(), uploadService: UploadService())
         let allTools: [Tool] = await {
             var tools: [Tool] = []
+            tools += await assetsWorker.getTools()
             tools += await AppsWorker(client: client).getTools()
             tools += await AccessibilityWorker(httpClient: client).getTools()
             tools += await WebhooksWorker(httpClient: client).getTools()
@@ -1032,8 +1060,10 @@ struct WorkerToolDefinitionsTests {
     @Test("No tool input schema uses top-level oneOf/anyOf/allOf (Anthropic API constraint)")
     func noTopLevelSchemaComposition() async throws {
         let client = try await TestFactory.makeHTTPClient()
+        let assetsWorker = AssetsWorker(httpClient: client, companiesManager: try TestFactory.makeCompaniesManager(), uploadService: UploadService())
         let rawTools: [Tool] = await {
             var tools: [Tool] = []
+            tools += await assetsWorker.getTools()
             tools += await AppsWorker(client: client).getTools()
             tools += await AccessibilityWorker(httpClient: client).getTools()
             tools += await WebhooksWorker(httpClient: client).getTools()

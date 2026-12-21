@@ -18,7 +18,7 @@
 
 ## Overview
 
-**asc-mcp** is a Swift-based MCP server that connects a local macOS MCP client to the [App Store Connect API](https://developer.apple.com/documentation/appstoreconnectapi). It exposes **505 tools** across 34 App Store tool domains + 2 core domains, enabling you to automate iOS and macOS release workflows through natural language.
+**asc-mcp** is a Swift-based MCP server that connects a local macOS MCP client to the [App Store Connect API](https://developer.apple.com/documentation/appstoreconnectapi). It exposes **540 tools** across 34 App Store tool domains + 2 core domains, enabling you to automate iOS and macOS release workflows through natural language.
 
 Configuration examples are included for Codex, Claude Code, Claude Desktop, Gemini CLI, VS Code with GitHub Copilot, Continue, Cursor, and Devin Desktop (formerly Windsurf). Client configuration is documented; release CI verifies installation, MCP initialization, and tool discovery on macOS rather than launching every third-party client.
 
@@ -34,6 +34,8 @@ New here? Follow the [Quick Start](#quick-start). The remaining sections are ref
 - **Feedback and operations** — customer reviews, webhooks, accessibility declarations, analytics, metrics, and diagnostics
 - **Safer automation** — read-only mode, confirmation safeguards, strict pagination, and mutation recovery guidance
 - **Auditable API coverage** — a versioned Apple OpenAPI contract and release-time drift checks
+
+The source tree prepares **4.3.0**; the installation examples below remain pinned to the last stable release until candidate acceptance and owner publication. See the [migration guide](docs/migrations/4.2.0-asset-library.md) for the separate Asset Library workflow.
 
 ## Platform Support
 
@@ -58,7 +60,7 @@ The recommended setup stores App Store Connect credentials once in a private loc
 
 ```bash
 brew install mint
-mint install conversun/asc-mcp@v4.2.0
+mint install conversun/asc-mcp@v4.3.1
 ~/.mint/bin/asc-mcp --version
 ```
 
@@ -149,13 +151,13 @@ If the connection or request fails, see [Troubleshooting](#troubleshooting).
 
 ```bash
 brew install mint
-mint install conversun/asc-mcp@v4.2.0
+mint install conversun/asc-mcp@v4.3.1
 ```
 
 Update or reinstall the pinned release:
 
 ```bash
-mint install conversun/asc-mcp@v4.2.0 --force
+mint install conversun/asc-mcp@v4.3.1 --force
 ```
 
 Stable users should install a version tag. Installing `main` or `develop` is intended only for maintainers and pre-release testing.
@@ -488,7 +490,7 @@ You can also disable individual tools in the client. Server-side worker filterin
 
 ## Worker Filtering
 
-The server exposes **505 tools** across 34 App Store tool domains + 2 core domains. Some MCP clients impose a tool limit; Cascade in Devin Desktop currently allows 100 active tools. Use the 36 `--workers` filter keys to enable only the workers you need:
+The server exposes **540 tools** across 34 App Store tool domains + 2 core domains. Some MCP clients impose a tool limit; Cascade in Devin Desktop currently allows 100 active tools. Use the 37 `--workers` filter keys to enable only the workers you need:
 
 ```bash
 # Only load apps, builds, and version lifecycle tools
@@ -539,13 +541,13 @@ swift run asc-mcp openapi-contract-check \
   --strict
 ```
 
-The manifest is pinned to Apple API 4.4.1 by version, SHA-256, path count, and operation count. It currently maps 476 Apple operations, explicitly defers 424, and scopes out 363, covering all 1,263 operations without overlap. CI fails when the Apple document changes, a mapped operation moves or disappears, a public tool or worker drifts from the manifest, an input field loses its binding, response lineage becomes invalid, or a deferred decision expires. Unexposed optional Apple parameters are warnings so they remain visible in the generated backlog.
+The manifest is pinned to Apple API 4.6.1 by version, SHA-256, path count, and operation count. It maps 528 Apple operations, explicitly defers 445, and scopes out 369, accounting for all 1,342 operations. Required CI checks the committed snapshot reproducibly. A separate latest-Apple comparison produces a semantic drift report and blocks publication until changes are reviewed. Contract CI fails when a mapped operation moves or disappears, a public tool or worker drifts from the manifest, an input field loses its binding, response lineage becomes invalid, or a deferred decision expires. Unexposed optional Apple parameters are warnings so they remain visible in the generated backlog.
 
 Manifest schema v2 also accounts for every optional Apple query and request-body input as publicly bound, internally controlled, intentionally omitted with a reviewed reason, or still unclassified. The checked-in `optionalInputCoveragePin` records the exact current totals and a SHA-256 digest of the sorted input identities and dispositions; `--strict` rejects a missing pin or any count- or identity-level drift. The pin makes phased remediation auditable and regression-safe, but it is not a claim that every optional Apple input is already public. The v4.1.3 pin is 2,905 total: 1,122 bound, 40 internally controlled, 1,743 intentionally omitted, and 0 unclassified. Its identity SHA-256 is `c975f4e4eebb62ec87864a73fbf72bb8841f644108e54e6ffb25168bcf2a2766`.
 
 `--strict` is the merge- and tag-time release gate. Every declared `target` or `broken` tool remains an error in reports, and a regression test pins their exact state. The current baseline has no `target` or `broken` implementations and no implementation drift, so any implementation that leaves `asBuilt`, any structural contract error, or any optional-input coverage drift blocks both merges and releases. `--structural-strict` remains available only for local phased remediation work.
 
-This gate proves operation identity, top-level MCP field ownership, required Apple inputs, typed internal values, and response source/pointer lineage. Full MCP type/enum/range parity and complete typed response schemas remain separate optimization phases; the current mapping status is 469 partial and 33 deprecated.
+This gate proves operation identity, top-level MCP field ownership, required Apple inputs, typed internal values, and response source/pointer lineage. Full MCP type/enum/range parity and complete typed response schemas remain separate optimization phases; mapping status does not certify Apple account permissions or successful real-world acceptance.
 
 The older `openapi-coverage` command remains available for the high-level domain report in [`ASC-OPENAPI-COVERAGE-GENERATED.md`](ASC-OPENAPI-COVERAGE-GENERATED.md). The operation contract is the authoritative release gate.
 
@@ -570,7 +572,7 @@ The older `openapi-coverage` command remains available for the high-level domain
 | `beta_feedback` | `beta_feedback_` | 8 | TestFlight feedback screenshots, crash submissions, crash logs |
 | `beta_testers` | `beta_testers_` | 12 | Tester management |
 | `iap` | `iap_` | 59 | In-app purchases, versioned metadata, pricing, availability, offer codes, review assets |
-| `subscriptions` | `subscriptions_` | 99 | Subscription and group versions, pricing, plan availability, offers, assets |
+| `subscriptions` | `subscriptions_` | 122 | Subscription and group versions, pricing, plan availability, offers, retention messaging, assets |
 | `sandbox` | `sandbox_` | 3 | Sandbox testers |
 | `beta_app` | `beta_app_` | 10 | Beta app localizations and review |
 | `pre_release` | `pre_release_` | 3 | Pre-release versions |
@@ -581,13 +583,14 @@ The older `openapi-coverage` command remains available for the high-level domain
 | `users` | `users_` | 10 | Team members, roles |
 | `app_events` | `app_events_` | 9 | In-app events, localizations |
 | `analytics` | `analytics_` | 11 | Sales/financial reports, analytics |
+| `assets` | `assets_` | 11 | Reusable images/videos, placement, preview, one-use execution, and recovery |
 | `screenshots` | `screenshots_` | 19 | Screenshots, previews, sets, and verified ordering |
 | `custom_pages` | `custom_pages_` | 17 | Custom product pages, versions, localizations, and search keywords |
 | `ppo` | `ppo_` | 15 | Product page optimization experiments, treatments, and localizations |
 | `promoted` | `promoted_` | 10 | Promoted in-app purchases and verified ordering |
 | `review_attachments` | `review_attachments_` | 4 | App Store review attachments |
 | `review_submissions` | `review_submissions_` | 9 | Generic App Store review submissions and submission items |
-| `metrics` | `metrics_` | 9 | Performance metrics, diagnostics, and TestFlight usage metrics |
+| `metrics` | `metrics_` | 10 | Performance metrics, diagnostics, and TestFlight usage metrics |
 | `app_privacy` | `app_privacy_` | 3 | App Store privacy label reference vocabulary (offline) |
 
 ### Tool Catalog Size
@@ -596,20 +599,20 @@ When an MCP client eagerly loads every tool definition, the approximate schema f
 
 | Configuration | Tools | ~Tokens |
 |---|---:|---:|
-| All workers (default) | 505 | **~60,000** |
+| All workers (default) | 540 | **~62,700** |
 | Release workflow: `apps,builds,export_compliance,versions,reviews` | ~72 | ~8,900 |
-| Monetization: `apps,iap,subscriptions,pricing` | 184 | ~21,100 |
+| Monetization: `apps,iap,subscriptions,pricing` | 207 | ~23,800 |
 | TestFlight: `apps,builds,beta_groups,beta_testers` | ~63 | ~7,100 |
 | Marketing: `apps,screenshots,custom_pages,ppo,promoted` | ~78 | ~8,800 |
 | `--workers apps` | 17 | ~2,100 |
 
-**Heaviest workers:** Subscriptions (99 tools), InAppPurchases (59 tools), Xcode Cloud (42 tools), Screenshots (19 tools), Provisioning (17 tools).
+**Heaviest workers:** Subscriptions (122 tools), InAppPurchases (59 tools), Xcode Cloud (42 tools), Screenshots (19 tools), Provisioning (17 tools).
 
 Exact cost depends on the MCP host's serialization, tokenizer, and tool-discovery strategy. Modern clients may defer schemas until they are needed. Use `--workers` when the client enforces a tool limit or when you want a smaller, more focused catalog.
 
 ## Available Tools
 
-**505 tools** organized across 34 App Store tool domains + 2 core domains (use the 36 `--workers` filter keys — see [Worker Filtering](#worker-filtering)):
+**540 tools** organized across 34 App Store tool domains + 2 core domains (use the 37 `--workers` filter keys — see [Worker Filtering](#worker-filtering)):
 
 <details>
 <summary><strong>Company Management</strong> — 3 tools</summary>
@@ -976,9 +979,9 @@ If Apple may have accepted a version or version-localization create but the resp
 </details>
 
 <details>
-<summary><strong>Subscriptions</strong> — 99 tools</summary>
+<summary><strong>Subscriptions</strong> — 122 tools</summary>
 
-Includes subscription and group metadata versions, version-owned localizations and images, plan-type-aware availability, territory-aware prices, price points and adjusted equalizations, promoted purchase reads, inventory/pricing helpers, intro offers, promotional offers, offer codes, one-time/custom codes, win-back offers, and review screenshots. All former public `offer_codes_*`, `intro_offers_*`, `promo_offers_*`, and `winback_*` functionality is exposed through `subscriptions_*`.
+Includes subscription and group metadata versions, version-owned localizations and images, plan-type-aware availability, territory-aware prices, price points and adjusted equalizations, promoted purchase reads, inventory/pricing helpers, intro offers, promotional offers, offer codes, one-time/custom codes, win-back offers, subscription retention messaging (retention messages, versions, localizations, retention offers, and subscription retention relationships), and review screenshots. All former public `offer_codes_*`, `intro_offers_*`, `promo_offers_*`, and `winback_*` functionality is exposed through `subscriptions_*`.
 
 Apple 4.4.1 also deprecates the legacy product- or group-scoped localization, image, and submission tools. They remain callable for compatibility, return explicit replacement guidance on success, and never create or select a metadata version automatically. New integrations should use `subscriptions_create_version` or `subscriptions_create_group_version`, the corresponding version-localization/image tools, and the generic `review_submissions_*` workflow.
 
@@ -1184,10 +1187,10 @@ Includes sales, financial, app summary, analytics report request, report, instan
 | `promoted_update` | Update promotion visibility or enabled state |
 | `promoted_delete` | Delete a promotion |
 | `promoted_reorder` | Replace and verify the complete promoted-purchase order for an app |
-| `promoted_upload_image` | Deprecated: returns migration guidance; the endpoint is absent from pinned Apple OpenAPI 4.4.1 |
-| `promoted_get_image` | Deprecated: returns migration guidance; the endpoint is absent from pinned Apple OpenAPI 4.4.1 |
-| `promoted_delete_image` | Deprecated: returns migration guidance; the endpoint is absent from pinned Apple OpenAPI 4.4.1 |
-| `promoted_get_image_for_purchase` | Deprecated: returns migration guidance; the relationship is absent from pinned Apple OpenAPI 4.4.1 |
+| `promoted_upload_image` | Deprecated: returns migration guidance; the endpoint is absent from pinned Apple OpenAPI 4.5.1 |
+| `promoted_get_image` | Deprecated: returns migration guidance; the endpoint is absent from pinned Apple OpenAPI 4.5.1 |
+| `promoted_delete_image` | Deprecated: returns migration guidance; the endpoint is absent from pinned Apple OpenAPI 4.5.1 |
+| `promoted_get_image_for_purchase` | Deprecated: returns migration guidance; the relationship is absent from pinned Apple OpenAPI 4.5.1 |
 
 </details>
 
@@ -1218,10 +1221,32 @@ Includes App Store review attachment upload, get, delete, and list tools.
 </details>
 
 <details>
-<summary><strong>Performance Metrics</strong> — 9 tools</summary>
+<summary><strong>App Asset Library</strong> — 11 tools</summary>
 
 | Tool | Description |
 |------|-------------|
+| `assets_get_library` | Read the app-owned reusable asset library |
+| `assets_get_reference_data` | Read dynamic media and placement requirements, optionally by ID |
+| `assets_list_images` | Browse the app's images with scoped pagination |
+| `assets_list_videos` | Browse the app's videos with scoped pagination |
+| `assets_get_image` | Read image processing/review state and safe properties |
+| `assets_get_video` | Read video and independent poster-frame processing state |
+| `assets_list_placements` | Browse uses of one asset or contents of one localization |
+| `assets_get_placement` | Read a placement and verify its parent app |
+| `assets_prepare_change` | Prepare a typed change without writing to Apple; return a ten-minute preview |
+| `assets_apply_change` | Consume a preview once, revalidate, execute and read back |
+| `assets_get_operation` | Inspect the private journal and reconcile through reads only |
+
+Read the [migration and recovery guide](docs/migrations/4.2.0-asset-library.md) before applying changes. Upload, placement and review are separate operations; published-placement changes are outside this candidate's acceptance scope.
+
+</details>
+
+<details>
+<summary><strong>Performance Metrics</strong> — 10 tools</summary>
+
+| Tool | Description |
+|------|-------------|
+| `metrics_performance_overview` | Read app performance overview with device filtering |
 | `metrics_app_perf` | Get app performance/power metrics |
 | `metrics_build_perf` | Get build performance metrics |
 | `metrics_build_diagnostics` | List diagnostics for a build |
@@ -1331,7 +1356,7 @@ Sources/asc-mcp/
 │   ├── HTTPClient.swift            #   Actor-based HTTP with retry logic
 │   ├── JWTService.swift            #   ES256 JWT token generation
 │   └── CompaniesManager.swift      #   Multi-account management
-└── Workers/                        # MCP tool implementations (40 Swift worker classes + MainWorker router)
+└── Workers/                        # MCP tool implementations (41 Swift worker classes + MainWorker router)
     ├── MainWorker/WorkerManager    #   Central tool registry & routing
     ├── CompaniesWorker/            #   company_* tools
     ├── AuthWorker/                 #   auth_* tools

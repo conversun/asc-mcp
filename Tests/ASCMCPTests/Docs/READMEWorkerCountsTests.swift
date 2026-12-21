@@ -13,12 +13,12 @@ struct READMEWorkerCountsTests {
         let snapshots = try await TestFactory.collectWorkerToolSnapshots()
         let totalTools = snapshots.reduce(0) { $0 + $1.count }
 
-        #expect(totalTools == 505)
-        #expect(snapshots.count == 36)
+        #expect(totalTools == 540)
+        #expect(snapshots.count == 37)
         #expect(readme.contains("**\(totalTools) tools**"))
         #expect(readme.contains("34 App Store tool domains + 2 core domains"))
-        #expect(readme.contains("36 `--workers` filter keys"))
-        #expect(readme.contains("40 Swift worker classes"))
+        #expect(readme.contains("37 `--workers` filter keys"))
+        #expect(readme.contains("41 Swift worker classes"))
         #expect(!readme.contains("@v2.4.0"))
         #expect(!readme.contains("builds_wait_for_processing"))
 
